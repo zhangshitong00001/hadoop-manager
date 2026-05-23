@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.ClusterComponentInstanceMapper">
+
+    <resultMap id="instanceWithHostMap" type="ClusterComponentInstance">
+        <id property="id" column="id" />
+        <result property="componentType" column="component_type" />
+        <result property="instanceName" column="instance_name" />
+        <result property="hostId" column="host_id" />
+        <result property="servicePort" column="service_port" />
+        <result property="jmxPort" column="jmx_port" />
+        <result property="jmxHttps" column="jmx_https" />
+        <result property="homePath" column="home_path" />
+        <result property="status" column="status" />
+        <result property="lastStatusAt" column="last_status_at" />
+        <result property="isMonitored" column="is_monitored" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+        <association property="host" javaType="ClusterHost"
+                     select="com.hadoop.manager.mapper.ClusterHostMapper.selectById"
+                     column="host_id" />
+    </resultMap>
+
+    <select id="selectListWithHost" resultType="ClusterComponentInstance">
+        SELECT ci.*, h.host_name, h.ip_address
+        FROM cluster_component_instance ci
+        LEFT JOIN cluster_host h ON ci.host_id = h.id
+        ORDER BY ci.component_type, ci.instance_name
+    </select>
+
+    <select id="selectByHostId" resultType="ClusterComponentInstance">
+        SELECT * FROM cluster_component_instance WHERE host_id = #{hostId} ORDER BY component_type
+    </select>
+
+    <select id="selectByComponentType" resultType="ClusterComponentInstance">
+        SELECT * FROM cluster_component_instance
+        WHERE component_type = #{componentType}
+          AND is_monitored = 1
+        ORDER BY instance_name
+    </select>
+
+    <update id="batchUpdateStatus">
+        UPDATE cluster_component_instance
+        SET status = CASE id
+            <foreach collection="statuses" item="s">
+                WHEN #{s.id} THEN #{s.status}
+            </foreach>
+            ELSE status
+        END,
+        last_status_at = NOW()
+        WHERE id IN
+        <foreach collection="statuses" item="s" open="(" separator="," close=")">
+            #{s.id}
+        </foreach>
+    </update>
+
+    <update id="updateStatus">
+        UPDATE cluster_component_instance
+        SET status = #{status}, last_status_at = NOW()
+        WHERE id = #{id}
+    </update>
+</mapper>

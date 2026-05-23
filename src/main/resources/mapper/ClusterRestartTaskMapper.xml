@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.ClusterRestartTaskMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cluster_restart_task (operator, mode, status, started_at, created_at)
+        VALUES (#{operator}, #{mode}, 'RUNNING', NOW(), NOW())
+    </insert>
+
+    <update id="updateById">
+        UPDATE cluster_restart_task
+        SET status = #{status},
+            error_detail = #{errorDetail, jdbcType=VARCHAR},
+            finished_at = #{finishedAt, jdbcType=TIMESTAMP}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateRunningToFailed">
+        UPDATE cluster_restart_task
+        SET status = 'FAILED',
+            error_detail = CONCAT(error_detail, '; 服务重启导致任务中断'),
+            finished_at = NOW()
+        WHERE status = 'RUNNING'
+    </update>
+
+    <select id="selectRecent" resultType="ClusterRestartTask">
+        SELECT * FROM cluster_restart_task
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectStepsByTaskId" resultType="ClusterRestartStep">
+        SELECT * FROM cluster_restart_step
+        WHERE task_id = #{taskId}
+        ORDER BY step_order ASC
+    </select>
+</mapper>

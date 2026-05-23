@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.SysTablePermissionMapper">
+
+    <resultMap id="tablePermMap" type="SysTablePermission">
+        <id property="id" column="id" />
+        <result property="grantType" column="grant_type" />
+        <result property="grantId" column="grant_id" />
+        <result property="dbName" column="db_name" />
+        <result property="tableName" column="table_name" />
+        <result property="permission" column="permission" />
+        <result property="createdBy" column="created_by" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+    </resultMap>
+
+    <select id="selectPermissionsByUser" resultType="SysTablePermission">
+        SELECT DISTINCT tp.*
+        FROM sys_table_permission tp
+        WHERE (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+        )
+        ORDER BY tp.db_name, tp.table_name
+    </select>
+
+    <select id="selectTablePermission" resultType="SysTablePermission">
+        SELECT tp.*
+        FROM sys_table_permission tp
+        WHERE tp.db_name = #{dbName}
+          AND tp.table_name = #{tableName}
+          AND (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+          )
+        ORDER BY tp.permission DESC
+        LIMIT 1
+    </select>
+
+    <delete id="deleteCascade">
+        DELETE cp FROM sys_column_permission cp
+        INNER JOIN sys_table_permission tp ON cp.table_perm_id = tp.id
+        WHERE tp.id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>;
+
+        DELETE FROM sys_table_permission WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </delete>
+
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_table_permission (grant_type, grant_id, db_name, table_name, permission, created_by, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="tp" separator=",">
+            (#{tp.grantType}, #{tp.grantId}, #{tp.dbName}, #{tp.tableName}, #{tp.permission}, #{tp.createdBy}, NOW(), NOW())
+        </foreach>
+    </insert>
+</mapper>

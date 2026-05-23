@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.SysColumnPermissionMapper">
+
+    <select id="selectColumnPermissionsForUser" resultType="SysColumnPermission">
+        SELECT cp.*
+        FROM sys_column_permission cp
+        INNER JOIN sys_table_permission tp ON cp.table_perm_id = tp.id AND cp.is_active = 1
+        WHERE tp.db_name = #{dbName}
+          AND tp.table_name = #{tableName}
+          AND (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+          )
+    </select>
+
+    <select id="selectByTablePermId" resultType="SysColumnPermission">
+        SELECT * FROM sys_column_permission
+        WHERE table_perm_id = #{tablePermId}
+          AND is_active = 1
+        ORDER BY column_name
+    </select>
+
+    <select id="hasColumnReadPermission" resultType="boolean">
+        SELECT COUNT(1) > 0
+        FROM sys_column_permission cp
+        INNER JOIN sys_table_permission tp ON cp.table_perm_id = tp.id
+        WHERE cp.column_name = #{columnName}
+          AND cp.perm_type IN ('READ', 'READ_WRITE')
+          AND cp.is_active = 1
+          AND tp.db_name = #{dbName}
+          AND tp.table_name = #{tableName}
+          AND (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+          )
+        LIMIT 1
+    </select>
+
+    <select id="selectAllowedColumnNames" resultType="java.lang.String">
+        SELECT DISTINCT cp.column_name
+        FROM sys_column_permission cp
+        INNER JOIN sys_table_permission tp ON cp.table_perm_id = tp.id
+        WHERE cp.perm_type IN ('READ', 'READ_WRITE')
+          AND cp.is_active = 1
+          AND tp.db_name = #{dbName}
+          AND tp.table_name = #{tableName}
+          AND (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+          )
+    </select>
+
+    <select id="selectMaskedColumnNames" resultType="java.lang.String">
+        SELECT DISTINCT cp.column_name
+        FROM sys_column_permission cp
+        INNER JOIN sys_table_permission tp ON cp.table_perm_id = tp.id
+        WHERE cp.mask_type IS NOT NULL
+          AND cp.is_active = 1
+          AND tp.db_name = #{dbName}
+          AND tp.table_name = #{tableName}
+          AND (
+            (tp.grant_type = 'USER' AND tp.grant_id = #{userId})
+            OR
+            (tp.grant_type = 'ROLE' AND tp.grant_id IN (
+                SELECT ur.role_id FROM sys_user_role ur WHERE ur.user_id = #{userId}
+            ))
+          )
+    </select>
+
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_column_permission (table_perm_id, column_name, perm_type, mask_type, is_active, created_at)
+        VALUES
+        <foreach collection="list" item="cp" separator=",">
+            (#{cp.tablePermId}, #{cp.columnName}, #{cp.permType},
+             #{cp.maskType, jdbcType=VARCHAR}, 1, NOW())
+        </foreach>
+    </insert>
+
+    <update id="batchUpdateActive">
+        UPDATE sys_column_permission
+        SET is_active = #{active}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">
+            #{id}
+        </foreach>
+    </update>
+
+    <select id="selectUserIdsByRoleId" resultType="java.lang.Long">
+        SELECT ur.user_id FROM sys_user_role ur WHERE ur.role_id = #{roleId}
+    </select>
+</mapper>

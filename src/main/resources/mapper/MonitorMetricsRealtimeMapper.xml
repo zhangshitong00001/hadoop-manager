@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.MonitorMetricsRealtimeMapper">
+
+    <insert id="insertBatch" parameterType="java.util.List">
+        INSERT INTO monitor_metrics_realtime (host_id, instance_id, metric_key, metric_value, metric_unit, collected_at, created_at)
+        VALUES
+        <foreach collection="list" item="m" separator=",">
+            (#{m.hostId, jdbcType=BIGINT},
+             #{m.instanceId, jdbcType=BIGINT},
+             #{m.metricKey},
+             #{m.metricValue},
+             #{m.metricUnit},
+             #{m.collectedAt},
+             NOW())
+        </foreach>
+    </insert>
+
+    <select id="selectLatestByKey" resultType="MonitorMetricsRealtime">
+        SELECT *
+        FROM monitor_metrics_realtime
+        WHERE metric_key = #{metricKey}
+          AND collected_at >= #{since}
+        ORDER BY collected_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectLatestByHost" resultType="MonitorMetricsRealtime">
+        SELECT m1.*
+        FROM monitor_metrics_realtime m1
+        INNER JOIN (
+            SELECT metric_key, MAX(collected_at) AS max_time
+            FROM monitor_metrics_realtime
+            WHERE host_id = #{hostId}
+              AND collected_at >= #{since}
+            GROUP BY metric_key
+        ) m2 ON m1.metric_key = m2.metric_key AND m1.collected_at = m2.max_time
+    </select>
+
+    <select id="selectLatestGroupByKey" resultType="MonitorMetricsRealtime">
+        SELECT m1.*
+        FROM monitor_metrics_realtime m1
+        INNER JOIN (
+            SELECT COALESCE(host_id, 0) AS g_host, metric_key, MAX(collected_at) AS max_time
+            FROM monitor_metrics_realtime
+            WHERE collected_at >= #{since}
+            GROUP BY COALESCE(host_id, 0), metric_key
+        ) m2 ON COALESCE(m1.host_id, 0) = m2.g_host AND m1.metric_key = m2.metric_key AND m1.collected_at = m2.max_time
+    </select>
+
+    <delete id="deleteOldRecords">
+        DELETE FROM monitor_metrics_realtime
+        WHERE created_at &lt; #{before}
+    </delete>
+
+    <insert id="aggregateToHistory">
+        INSERT INTO monitor_metrics_realtime_5m (
+            host_id, instance_id, metric_key,
+            avg_value, max_value, min_value, sample_count, bucket_time
+        )
+        SELECT
+            host_id, instance_id, metric_key,
+            AVG(metric_value), MAX(metric_value), MIN(metric_value),
+            COUNT(1),
+            DATE_FORMAT(collected_at, '%Y-%m-%d %H:%i:00')
+        FROM monitor_metrics_realtime
+        WHERE collected_at >= #{since}
+          AND collected_at &lt; #{until}
+        GROUP BY host_id, instance_id, metric_key,
+                 FLOOR(UNIX_TIMESTAMP(collected_at) / 300)
+        ON DUPLICATE KEY UPDATE
+            avg_value = VALUES(avg_value),
+            max_value = VALUES(max_value),
+            min_value = VALUES(min_value),
+            sample_count = VALUES(sample_count)
+    </insert>
+
+    <select id="selectHdfsThroughput" resultType="java.util.Map">
+        SELECT
+            MAX(CASE WHEN metric_key = 'hdfs_read_rate' THEN metric_value END) AS read_rate,
+            MAX(CASE WHEN metric_key = 'hdfs_write_rate' THEN metric_value END) AS write_rate,
+            collected_at
+        FROM monitor_metrics_realtime
+        WHERE metric_key IN ('hdfs_read_rate', 'hdfs_write_rate')
+          AND collected_at >= #{since}
+        GROUP BY FLOOR(UNIX_TIMESTAMP(collected_at) / 10), collected_at
+        ORDER BY collected_at DESC
+        LIMIT 100
+    </select>
+
+    <select id="selectHostTrend" resultType="java.util.Map">
+        SELECT
+            metric_key,
+            AVG(metric_value) AS avg_value,
+            FLOOR(UNIX_TIMESTAMP(collected_at) / 60) * 60 AS bucket_unix
+        FROM monitor_metrics_realtime
+        WHERE host_id = #{hostId}
+          AND metric_key IN ('cpu_usage', 'mem_usage', 'disk_usage_pct')
+          AND collected_at >= #{since}
+        GROUP BY metric_key, bucket_unix
+        ORDER BY bucket_unix ASC
+    </select>
+</mapper>

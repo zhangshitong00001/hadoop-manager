@@ -1,0 +1,39 @@
+# Java
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+target/
+*/target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+!.gitkeep
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+/tmp/
+/logs/
+
+# Env
+.env
+.env.local
+application-local.yml
+
+# Maven
+log/

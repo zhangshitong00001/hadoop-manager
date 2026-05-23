@@ -1,0 +1,56 @@
+server:
+  port: 8080
+  tomcat:
+    additional-tld-skip-patterns:
+      - "hive-jdbc-3.1.3-standalone.jar"
+      - "hive-*.jar"
+
+spring:
+  datasource:
+    url: jdbc:mysql://192.168.2.131:3306/hadoop_manager?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: qq981997@.
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  redis:
+    host: 192.168.2.131
+    port: 6379
+    password: qq981997
+    timeout: 3000
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 5
+        min-idle: 1
+  mail:
+    host: smtp.163.com
+    port: 465
+    username: zst_9609_4557@163.com
+    password: YOUR_SMTP_AUTH_CODE
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: true
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.hadoop.manager.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+hadoop:
+  jwt:
+    secret: "HadoopClusterManager2026SecretKeyForJWT_64bytes!!!!!!!!!!!!"
+    expiration: 86400000
+  cluster:
+    monitor:
+      ssh:
+        max-connections: 20
+        connect-timeout: 5000
+        socket-timeout: 10000
+      collect-interval: 5000
+      metrics-retention-minutes: 60
+    alert:
+      check-interval: 30000
+      component-check-interval: 15000

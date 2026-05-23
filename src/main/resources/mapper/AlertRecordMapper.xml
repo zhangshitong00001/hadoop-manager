@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.AlertRecordMapper">
+
+    <resultMap id="alertRecordMap" type="AlertRecord">
+        <id property="id" column="id" />
+        <result property="ruleId" column="rule_id" />
+        <result property="ruleName" column="rule_name" />
+        <result property="level" column="level" />
+        <result property="metricKey" column="metric_key" />
+        <result property="triggerValue" column="trigger_value" />
+        <result property="threshold" column="threshold" />
+        <result property="targetHostId" column="target_host_id" />
+        <result property="targetHostIp" column="target_host_ip" />
+        <result property="targetInstanceId" column="target_instance_id" />
+        <result property="description" column="description" />
+        <result property="status" column="status" />
+        <result property="firedAt" column="fired_at" />
+        <result property="acknowledgedAt" column="acknowledged_at" />
+        <result property="acknowledgedBy" column="acknowledged_by" />
+        <result property="resolvedAt" column="resolved_at" />
+        <result property="resolvedValue" column="resolved_value" />
+        <result property="createdAt" column="created_at" />
+    </resultMap>
+
+    <select id="selectByPage" resultMap="alertRecordMap">
+        SELECT * FROM alert_record
+        <where>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="level != null and level != ''">
+                AND level = #{level}
+            </if>
+            <if test="ruleId != null">
+                AND rule_id = #{ruleId}
+            </if>
+            <if test="startTime != null">
+                AND fired_at >= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND fired_at &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY fired_at DESC
+    </select>
+
+    <select id="countByStatus" resultType="java.util.Map">
+        SELECT status, COUNT(1) AS cnt
+        FROM alert_record
+        GROUP BY status
+    </select>
+
+    <select id="countByLevel" resultType="java.util.Map">
+        SELECT level, COUNT(1) AS cnt
+        FROM alert_record
+        GROUP BY level
+    </select>
+
+    <select id="selectRecentUnresolved" resultMap="alertRecordMap">
+        SELECT * FROM alert_record
+        WHERE status IN ('FIRING', 'ACKNOWLEDGED')
+        ORDER BY fired_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="batchUpdateStatus">
+        UPDATE alert_record
+        SET status = CASE
+            <foreach collection="records" item="r">
+                WHEN id = #{r.id} THEN #{r.status}
+            </foreach>
+            ELSE status
+        END,
+        resolved_at = CASE
+            <foreach collection="records" item="r">
+                WHEN id = #{r.id} AND #{r.status} = 'RESOLVED' THEN NOW()
+            </foreach>
+            ELSE resolved_at
+        END
+        WHERE id IN
+        <foreach collection="records" item="r" open="(" close=")" separator=",">
+            #{r.id}
+        </foreach>
+    </update>
+
+    <update id="acknowledge">
+        UPDATE alert_record
+        SET status = 'ACKNOWLEDGED',
+            acknowledged_at = NOW(),
+            acknowledged_by = #{userId}
+        WHERE id = #{id}
+          AND status = 'FIRING'
+    </update>
+</mapper>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hadoop.manager.mapper.SysUserMapper">
+
+    <resultMap id="userWithRolesMap" type="SysUser">
+        <id property="id" column="id" />
+        <result property="username" column="username" />
+        <result property="password" column="password" />
+        <result property="realName" column="real_name" />
+        <result property="email" column="email" />
+        <result property="phone" column="phone" />
+        <result property="status" column="status" />
+        <result property="createdAt" column="created_at" />
+        <result property="updatedAt" column="updated_at" />
+        <collection property="roles" ofType="SysRole"
+                    select="com.hadoop.manager.mapper.SysRoleMapper.selectByUserId"
+                    column="id" />
+    </resultMap>
+
+    <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (username, password, real_name, email, phone, status, created_at, updated_at)
+        VALUES
+        <foreach collection="list" item="u" separator=",">
+            (#{u.username}, #{u.password}, #{u.realName}, #{u.email}, #{u.phone}, #{u.status}, NOW(), NOW())
+        </foreach>
+    </insert>
+
+    <select id="selectByUsername" resultMap="userWithRolesMap">
+        SELECT * FROM sys_user WHERE username = #{username} LIMIT 1
+    </select>
+
+    <select id="selectAllWithRoles" resultMap="userWithRolesMap">
+        SELECT * FROM sys_user ORDER BY created_at DESC
+    </select>
+
+    <select id="selectUserIdsByRoleId" resultType="java.lang.Long">
+        SELECT ur.user_id FROM sys_user_role ur WHERE ur.role_id = #{roleId}
+    </select>
+</mapper>
